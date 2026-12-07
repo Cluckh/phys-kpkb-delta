@@ -618,7 +618,7 @@ scene(4.6, null, (t, T) => {
   const b = eBack(seg(t, 0.8, 1.2));
   ctx.save(); ctx.translate(W / 2, 1110); ctx.scale(b, b); ctx.translate(-W / 2, -1110);
   panel(70, 1040, W - 140, 150, 40, { fill: '#17110a', stroke: COL.gold, lw: 5, glow: 50 });
-  txt('phys-kpkb.github.io/delta', W / 2, 1138, { size: 54, font: UNB, weight: 700, align: 'center', color: COL.hi });
+  txt('cluckh.github.io/delta', W / 2, 1138, { size: 54, font: UNB, weight: 700, align: 'center', color: COL.hi });
   ctx.restore();
   txt('Міфічні двері чекають найсміливіших.', W / 2, 1280, { size: 40, weight: 700, align: 'center', alpha: eOut(seg(t, 1.2, 1.6)) });
   // кіт і яблуко

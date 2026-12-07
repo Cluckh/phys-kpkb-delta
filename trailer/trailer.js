@@ -566,7 +566,7 @@ scene(4.5, null, (t, T) => {
   const b = eBack(seg(t, 0.9, 1.3));
   ctx.save(); ctx.translate(W / 2, 1190); ctx.scale(b, b); ctx.translate(-W / 2, -1190);
   panel(70, 1120, W - 140, 150, 40, { fill: '#17110a', stroke: COL.gold, lw: 5, glow: 50 });
-  txt('phys-kpkb.github.io/delta', W / 2, 1218, { size: 54, font: UNB, weight: 700, align: 'center', color: COL.hi });
+  txt('cluckh.github.io/delta', W / 2, 1218, { size: 54, font: UNB, weight: 700, align: 'center', color: COL.hi });
   ctx.restore();
   txt('Грай з телефону. Таймер уже чекає.', W / 2, 1360, { size: 42, weight: 700, align: 'center', alpha: eOut(seg(t, 1.3, 1.7)) });
   // кіт Ньютон
