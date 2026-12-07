@@ -6,7 +6,7 @@ export const CONFIG = {
 
   // Звідки брати групи і студентів (репозиторій gamma).
   GROUPS_URLS: [
-    'https://cluckh.github.io/gamma/data.json',
-    'https://raw.githubusercontent.com/Cluckh/gamma/main/data.json',
+    'https://cluckh.github.io/phys-kpkb-gamma/data.json',
+    'https://raw.githubusercontent.com/Cluckh/phys-kpkb-gamma/main/data.json',
   ],
 };
