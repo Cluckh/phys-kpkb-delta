@@ -2,7 +2,7 @@ import { loadGroups, submitResult, fetchRating, ratingEnabled } from './net.js';
 import { LEVELS, DOOR_TYPES, BONUSES, TIERS, BADGES, graphSVG, boardGraphSVG } from './levels.js';
 import { CLASSES, heroSprite, heroURL, iconURL, spriteURL, SPR } from './art.js';
 import './art-space.js';
-import { initAudio, setMusic, setSfx, setMood, sfx } from './audio.js';
+import { initAudio, setMusic, setSfx, setMood, setStyle, sfx } from './audio.js';
 import { Game } from './game.js';
 import { Platformer } from './platformer.js';
 
@@ -499,6 +499,7 @@ function startLevel(levelId) {
       resizeBound = true;
     }
     document.body.classList.toggle('space', L.theme === 'space');
+    setStyle(L.theme === 'space' ? 'space' : 'castle');
     $('#stage').classList.toggle('plat', want === 'platform');
     $('#scr-game').classList.toggle('plat', want === 'platform');
     game.setHero(S.run.hero.cls, S.run.hero.gender);
@@ -587,6 +588,7 @@ function exitGame() {
   clearInterval(hudTimer);
   document.body.classList.remove('space');
   $('#banner').hidden = true;
+  setStyle('castle');
   setMood(0);
   showScreen('main');
   showTab(S.tab);
