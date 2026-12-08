@@ -4,6 +4,7 @@ import { CLASSES, heroSprite, heroURL, iconURL, spriteURL, SPR } from './art.js'
 import './art-space.js';
 import { initAudio, setMusic, setSfx, setMood, setStyle, sfx } from './audio.js';
 import { startSnow } from './snow.js';
+import { enterFullscreen, exitFullscreen, toggleFullscreen, canFullscreen, isFullscreen, iosHint } from './fullscreen.js';
 import { Game } from './game.js';
 import { Platformer } from './platformer.js';
 
@@ -389,6 +390,7 @@ function renderLevels() {
       </div>
     </div>
 
+    ${iosHint() && !LS.get('iosHint') ? `<div class="card ios-hint"><div class="ios-hint-t">📱 Гра на весь екран</div><div class="note">${iosHint()}</div><button class="linkbtn" id="ios-ok">Зрозуміло</button></div>` : ''}
     <div class="h2">Рівні</div>
     ${[...LEVELS].sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0)).map((L) => {
       if (L.locked) return `<div class="level locked"><div class="level-deco">0${L.id}</div><div class="level-n">Рівень ${ROMAN[L.id]}</div><div class="level-t">${L.title}</div><div class="level-s">${L.subtitle}</div></div>`;
@@ -421,7 +423,8 @@ function renderLevels() {
     if (Object.values(S.runs).some((r) => r && !r.finished)) toast('Новий герой буде в наступному забігу. Поточний забіг доходить старий.', 2800);
     openHeroPicker(false);
   };
-  $$('.level[data-level]', box).forEach((b) => b.onclick = () => startLevel(+b.dataset.level));
+  $$('.level[data-level]', box).forEach((b) => b.onclick = () => { enterFullscreen(); startLevel(+b.dataset.level); });
+  const ih = $('#ios-ok', box); if (ih) ih.onclick = () => { LS.set('iosHint', 1); renderLevels(); };
   $$('[data-restart]', box).forEach((b) => b.onclick = () => confirmRestart(+b.dataset.restart));
 }
 
@@ -497,6 +500,7 @@ function startLevel(levelId) {
       window.addEventListener('resize', fitGame);
       // після повороту телефона розміри приходять із запізненням — переміряємо ще раз
       window.addEventListener('orientationchange', () => { setTimeout(fitGame, 120); setTimeout(fitGame, 450); });
+      document.addEventListener('fullscreenchange', () => { setTimeout(fitGame, 60); setTimeout(fitGame, 400); });
       resizeBound = true;
     }
     document.body.classList.toggle('space', L.theme === 'space');
@@ -588,6 +592,7 @@ function exitGame() {
   if (game) game.stop();
   clearInterval(hudTimer);
   document.body.classList.remove('space');
+  exitFullscreen();
   $('#banner').hidden = true;
   setStyle('castle');
   setMood(0);
@@ -601,6 +606,8 @@ function openMenu() {
     <div class="s-kicker">Меню</div>
     <div class="s-title">Таймер не зупиняється</div>
     <p class="note">Можна вийти й повернутися пізніше, прогрес збережеться, але час іде далі.</p>
+    ${canFullscreen() ? `<div class="field"><button class="btn dark" id="m-fs" style="width:100%">${isFullscreen() ? 'Вийти з повного екрана' : 'На весь екран'}</button></div>` : ''}
+    ${iosHint() ? `<p class="note" style="margin-top:10px">${iosHint()}</p>` : ''}
     <div class="field btn-row">
       <button class="btn dark" id="m-music">Музика: ${S.settings.music ? 'увімк.' : 'вимк.'}</button>
       <button class="btn dark" id="m-sfx">Звуки: ${S.settings.sfx ? 'увімк.' : 'вимк.'}</button>
@@ -615,6 +622,7 @@ function openMenu() {
   $('#m-music', sh).onclick = () => { S.settings.music = !S.settings.music; LS.set('settings', S.settings); initAudio(); setMusic(S.settings.music); renderSoundBtn(); openMenu(); };
   $('#m-sfx', sh).onclick = () => { S.settings.sfx = !S.settings.sfx; LS.set('settings', S.settings); setSfx(S.settings.sfx); renderSoundBtn(); openMenu(); };
   $('#m-back', sh).onclick = closeSheet;
+  const fs = $('#m-fs', sh); if (fs) fs.onclick = () => { toggleFullscreen(); closeSheet(); setTimeout(fitGame, 300); };
   $('#m-help', sh).onclick = () => {
     const h = openSheet(`<div class="s-kicker">Довідка</div><div class="s-title">Як грати</div><div class="howto" style="margin-top:10px">${HOWTO}</div><div class="s-actions"><button class="btn" id="h-ok">Зрозуміло</button></div>`);
     $('#h-ok', h).onclick = closeSheet;

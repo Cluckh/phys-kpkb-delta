@@ -456,3 +456,7 @@ body.space .sheet{background:#070b18;border-color:#1f3160}
 
 /* сніжинки (див. js/snow.js) */
 .snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40;transition:opacity .4s}
+
+.ios-hint{border-color:var(--gold-lo);background:linear-gradient(180deg,#0b1430,#04060f)}
+.ios-hint-t{font-family:var(--f-display);font-weight:700;font-size:15px;margin-bottom:6px;color:var(--gold-hi)}
+.ios-hint .linkbtn{margin-top:8px}
