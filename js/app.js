@@ -1,8 +1,10 @@
 import { loadGroups, submitResult, fetchRating, ratingEnabled } from './net.js';
 import { LEVELS, DOOR_TYPES, BONUSES, TIERS, BADGES, graphSVG, boardGraphSVG } from './levels.js';
-import { CLASSES, heroSprite, heroURL, iconURL, spriteURL } from './art.js';
+import { CLASSES, heroSprite, heroURL, iconURL, spriteURL, SPR } from './art.js';
+import './art-space.js';
 import { initAudio, setMusic, setSfx, setMood, sfx } from './audio.js';
 import { Game } from './game.js';
+import { Platformer } from './platformer.js';
 
 // ---------- утиліти ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -34,6 +36,46 @@ export function fmtTime(sec, tenths = true) {
 }
 const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c); };
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+// Тексти, які рівень може замінити своїми (рівень III — космос).
+const WORDS = {
+  hall: 'Зал',
+  key: 'Відчинити ключем',
+  scroll: 'Розгорнути сувій мудреця',
+  scrollHint: 'Сувій мудреця',
+  shieldAbsorb: 'Неправильно, але <b>щит паладина</b> поглинув штраф.',
+  keyDone: 'Ключ клацнув у замку.',
+  giveUp: 'Двері терпіння зглянулися.',
+  patienceNow: ' Двері терпіння тепер дозволяють пройти зі штрафом.',
+  sage: 'Мудрець усміхається: з першої спроби! Друге питання він пропускає.',
+  doorK: 'Двері · зал',
+  leave: 'Відійти й пошукати підказки',
+  opened: 'Двері відчинено!',
+  invHint: 'Бонуси з\'являться після перших дверей',
+  chestTitle: 'Скриня за стіною',
+  chestK: 'Схованка Ордену',
+  catKicker: 'Мешканець замку',
+  catTitle: 'Кіт Ньютон',
+  catOk: 'Погладити й іти далі',
+  catGift: 'Ньютон потерся об ногу і притягнув звідкись <b>щит паладина</b>. Схоже, ти йому сподобався. Наступна помилка без штрафу.',
+  frescoTitle: 'Вицвіла фреска',
+  frescoFixK: 'Маляр-Штукатур',
+  frescoFix: 'Фарба облізла, штукатурка пішла тріщинами. Але ти знаєш, що робити.',
+  frescoBtn: 'Відновити фреску',
+  frescoOnK: 'Відновлена фреска',
+  frescoOnT: 'Таємний напис',
+  frescoNo: 'Колись тут був малюнок з написом, але фарба облізла. Розібрати нічого не вдається.<br><span class="dim">Маляр-Штукатур зміг би її відновити.</span>',
+  crackTitle: 'Тріснута кладка',
+  crackFix: 'Розчин висипається, цеглини ледве тримаються, а крізь щілину щось блищить золотом. Для муляра це п\'ять секунд роботи.',
+  crackBtn: 'Розібрати кладку',
+  crackNo: 'Крізь щілину щось блищить, але цеглини міцно сидять.<br><span class="dim">Без Зварювальника-Муляра її не розібрати.</span>',
+  crackEmpty: 'Ніша',
+  hurt: '+5 с',
+  mythicLost: 'Від дверей лишився пил',
+};
+const INV = { key: ['key', 'Ключ'], shield: ['shield', 'Щит'], scroll: ['scroll', 'Сувій'], boots: ['boots', 'Чоботи'], jet: ['jetpack', 'Джетпак'] };
+const W = () => ({ ...WORDS, ...((S.run && curLevel().words) || {}) });
+const effOf = (k) => (BONUSES[k] && BONUSES[k].as) || k;
 
 // ---------- стан ----------
 const S = {
@@ -75,7 +117,8 @@ function localBadges() {
   const set = new Set(S.badges);
   const lv = new Set(S.results.map((r) => r.level));
   if (lv.has(1) && lv.has(2)) set.add('both');
-  if (S.results.some((r) => r.mythic)) set.add('mythic');
+  if (S.results.some((r) => r.mythic && r.level !== 3)) set.add('mythic');
+  if (S.results.some((r) => r.mythic && r.level === 3)) set.add('joule');
   return [...set].filter((b) => BADGES[b]);
 }
 function earnBadge(id) {
@@ -88,6 +131,8 @@ function badgeIcons(list, size = 2) {
 }
 
 let game = null;
+const engines = {};
+let resizeBound = false;
 let hudTimer = null;
 
 // ---------- шит і тост ----------
@@ -349,14 +394,15 @@ function renderLevels() {
       const best = bestLocal(L.id);
       const run = activeRun(L.id);
       const mine = !!run;
-      return `<button class="level" data-level="${L.id}">
+      return `<button class="level ${L.theme === 'space' ? 'space' : ''}" data-level="${L.id}">
         <div class="level-deco">0${L.id}</div>
         <div class="level-n">Рівень ${ROMAN[L.id]}</div>
         <div class="level-t">${L.title}</div>
         <div class="level-s">${L.subtitle}</div>
         <div class="level-d">${L.desc}</div>
         <div class="level-row">
-          <span class="chip">${L.rooms.length} кімнат</span>
+          <span class="chip">${L.rooms.length} ${L.engine === 'platform' ? 'відсіків' : 'кімнат'}</span>
+          ${L.tag ? `<span class="chip tag">${L.tag}</span>` : ''}
           ${best != null ? `<span class="chip gold">Найкраще: ${fmtTime(best)}</span>` : ''}
           ${mine ? `<span class="chip gold">Кімната ${run.room + 1}/${L.rooms.length}</span>` : ''}
           <span class="level-go">${mine ? 'Продовжити' : 'Грати'}</span>
@@ -383,6 +429,8 @@ const HOWTO = `<ol style="margin:0;padding-left:20px">
   <li>Двері просять відповідь. У кожних дверей свої правила, вони написані зверху.</li>
   <li>За кожні відчинені двері обираєш бонус. Бонуси бувають <b style="color:var(--rare)">рідкісні</b>, <b style="color:var(--legendary)">легендарні</b> і <b style="color:var(--mythic)">міфічні</b>.</li>
   <li>У другому рівні є <b style="color:var(--mythic)">міфічні фіолетові двері</b>: складна задача, одна спроба. Нагорода: ключ, міфічний бонус і бейдж.</li>
+  <li><b>Рівень III</b> — космічна станція і справжній платформер: ← → або A D, стрибок — пробіл чи ↑, дія біля предмета — E. На телефоні кнопки внизу екрана. Плазма й охолоджувач обпікають: +5 с.</li>
+  <li>Обери в профілі групу і себе: за <b>перше</b> проходження кожного рівня отримаєш <b>+3 бали</b> в рейтинг групи.</li>
   <li>Таймер іде від входу в перший зал до фінальної печаті і <b>не зупиняється</b>. Помилки додають секунди.</li>
   <li>У кожного гравця свої числа в задачах, тож відповідь сусіда тобі не підійде.</li>
 </ol>`;
@@ -432,18 +480,23 @@ function startLevel(levelId) {
     toast('Цей забіг тривав понад 6 годин, тож починаємо новий.', 3000);
     S.run = newRun(levelId); saveRun();
   }
+  const L = curLevel();
   fade(() => {
     showScreen('game');
-    if (!game) {
-      game = new Game($('#cv'), {
-        interact: onInteract,
-        exit: onExit,
-        toast: (m) => toast(m, 1200),
-      });
-      window.addEventListener('resize', fitGame);
+    const want = L.engine === 'platform' ? 'platform' : 'top';
+    if (game && game !== engines[want]) game.stop();
+    if (!engines[want]) {
+      const hooks = { interact: onInteract, exit: onExit, toast: (m) => toast(m, 1200), hurt: onHurt };
+      engines[want] = want === 'platform' ? new Platformer($('#cv'), hooks) : new Game($('#cv'), hooks);
+      if (want === 'platform') engines[want].attachPad($('#stage'));
     }
+    game = engines[want];
+    if (!resizeBound) { window.addEventListener('resize', fitGame); resizeBound = true; }
+    document.body.classList.toggle('space', L.theme === 'space');
+    $('#stage').classList.toggle('plat', want === 'platform');
     game.setHero(S.run.hero.cls, S.run.hero.gender);
     game.setSpeed(S.run.inv.boots ? 2 : 1);
+    game.setDoubleJump?.(!!S.run.inv.jet);
     enterRoom(true);
     fitGame();
     game.start();
@@ -480,11 +533,11 @@ function enterRoom(showIntro) {
   const L = curLevel(), room = curRoom(), i = S.run.room;
   game.loadRoom(room, buildObjects(room, i), room.entry);
   setMood(i === L.rooms.length - 1 ? 4 : i % 4);
-  $('#hud-n').textContent = `Зал ${i + 1} / ${L.rooms.length}`;
+  $('#hud-n').textContent = `${W().hall} ${i + 1} / ${L.rooms.length}`;
   $('#hud-name').textContent = room.name;
   renderInv();
   renderTimer();
-  if (showIntro) showBanner(`Зал ${i + 1} / ${L.rooms.length}`, room.name, room.intro);
+  if (showIntro) showBanner(`${W().hall} ${i + 1} / ${L.rooms.length}`, room.name, room.intro);
 }
 
 let bannerT = null;
@@ -509,19 +562,23 @@ function bumpTimer() {
 
 function renderInv(pop) {
   const inv = S.run.inv;
+  const M = { ...INV, ...(curLevel().inv || {}) };
   const items = [];
-  if (inv.key) items.push(['key', `×${inv.key}`, 'Ключ']);
-  if (inv.shield) items.push(['shield', `×${inv.shield}`, 'Щит']);
-  if (inv.scroll) items.push(['scroll', `×${inv.scroll}`, 'Сувій']);
-  if (inv.boots) items.push(['boots', '×2', 'Чоботи']);
+  if (inv.key) items.push(['key', `×${inv.key}`]);
+  if (inv.shield) items.push(['shield', `×${inv.shield}`]);
+  if (inv.scroll) items.push(['scroll', `×${inv.scroll}`]);
+  if (inv.boots) items.push(['boots', curLevel().engine === 'platform' ? '' : '×2']);
+  if (inv.jet) items.push(['jet', '']);
+  const popEff = pop && effOf(pop);
   $('#inv').innerHTML = items.length
-    ? items.map(([ic, n, t]) => `<div class="inv-it ${pop === ic ? 'pop' : ''}" title="${t}"><img src="${iconURL(ic, 2)}" alt="${t}">${n}</div>`).join('')
-    : `<div class="inv-hint">Бонуси з'являться після перших дверей</div>`;
+    ? items.map(([k, n]) => `<div class="inv-it ${popEff === k ? 'pop' : ''}" title="${M[k][1]}"><img src="${iconURL(M[k][0], 2)}" alt="${M[k][1]}">${n}</div>`).join('')
+    : `<div class="inv-hint">${W().invHint}</div>`;
 }
 
 function exitGame() {
   if (game) game.stop();
   clearInterval(hudTimer);
+  document.body.classList.remove('space');
   $('#banner').hidden = true;
   setMood(0);
   showScreen('main');
@@ -589,14 +646,14 @@ function onInteract(o) {
     let extra = '';
     if (S.run.catTaps >= 5 && !S.run.catGift) {
       S.run.catGift = true; S.run.inv.shield++; renderInv('shield');
-      extra = `<div class="helper">Ньютон потерся об ногу і притягнув звідкись <b>щит паладина</b>. Схоже, ти йому сподобався. Наступна помилка без штрафу.</div>`;
+      extra = `<div class="helper">${W().catGift}</div>`;
       sfx('bonus');
     }
     saveRun();
     const sh = openSheet(`
-      <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">Мешканець замку</div><div class="s-title">Кіт Ньютон</div></div></div>
+      <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">${W().catKicker}</div><div class="s-title">${W().catTitle}</div></div></div>
       <div class="s-body">${o.text}</div>${extra}
-      <div class="s-actions"><button class="btn dark" id="ok">Погладити й іти далі</button></div>`, { cls: 'compact' });
+      <div class="s-actions"><button class="btn dark" id="ok">${W().catOk}</button></div>`, { cls: 'compact' });
     $('#ok', sh).onclick = closeSheet;
     return;
   }
@@ -604,9 +661,9 @@ function onInteract(o) {
     const painter = S.run.hero.cls === 'painter';
     if (painter && !o.restored) {
       const sh = openSheet(`
-        <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">Маляр-Штукатур</div><div class="s-title">Вицвіла фреска</div></div></div>
-        <div class="s-body">Фарба облізла, штукатурка пішла тріщинами. Але ти знаєш, що робити.</div>
-        <div class="s-actions"><button class="btn" id="fx">Відновити фреску</button></div>`);
+        <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">${W().frescoFixK}</div><div class="s-title">${W().frescoTitle}</div></div></div>
+        <div class="s-body">${W().frescoFix}</div>
+        <div class="s-actions"><button class="btn" id="fx">${W().frescoBtn}</button></div>`);
       $('#fx', sh).onclick = () => {
         rs.restored = true; o.restored = true; saveRun(); sfx('bonus');
         onInteract(o);
@@ -616,15 +673,15 @@ function onInteract(o) {
     if (painter) {
       sfx('read');
       const sh = openSheet(`
-        <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">Відновлена фреска</div><div class="s-title">Таємний напис</div></div></div>
+        <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">${W().frescoOnK}</div><div class="s-title">${W().frescoOnT}</div></div></div>
         <div class="s-body">${o.text}</div>
         <div class="s-actions"><button class="btn" id="ok">Дякую, майстре</button></div>`);
       $('#ok', sh).onclick = closeSheet;
       return;
     }
     const sh = openSheet(`
-      <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">Стіна</div><div class="s-title">Вицвіла фреска</div></div></div>
-      <div class="s-body">Колись тут був малюнок з написом, але фарба облізла. Розібрати нічого не вдається.<br><span class="dim">Маляр-Штукатур зміг би її відновити.</span></div>
+      <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">Стіна</div><div class="s-title">${W().frescoTitle}</div></div></div>
+      <div class="s-body">${W().frescoNo}</div>
       <div class="s-actions"><button class="btn dark" id="ok">Іти далі</button></div>`, { cls: 'compact' });
     $('#ok', sh).onclick = closeSheet;
     return;
@@ -632,25 +689,25 @@ function onInteract(o) {
   if (o.kind === 'crack') {
     const welder = S.run.hero.cls === 'welder';
     if (o.broken) {
-      const sh = openSheet(`<div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">Ніша</div><div class="s-title">Порожня скриня</div></div></div><div class="s-body">Скарб уже твій.</div><div class="s-actions"><button class="btn dark" id="ok">Іти далі</button></div>`, { cls: 'compact' });
+      const sh = openSheet(`<div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">${W().crackEmpty}</div><div class="s-title">Порожня скриня</div></div></div><div class="s-body">Скарб уже твій.</div><div class="s-actions"><button class="btn dark" id="ok">Іти далі</button></div>`, { cls: 'compact' });
       $('#ok', sh).onclick = closeSheet;
       return;
     }
     if (welder) {
       const sh = openSheet(`
-        <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">Зварювальник-Муляр</div><div class="s-title">Тріснута кладка</div></div></div>
-        <div class="s-body">Розчин висипається, цеглини ледве тримаються, а крізь щілину щось блищить золотом. Для муляра це п'ять секунд роботи.</div>
-        <div class="s-actions"><button class="btn" id="fx">Розібрати кладку</button></div>`);
+        <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">Зварювальник-Муляр</div><div class="s-title">${W().crackTitle}</div></div></div>
+        <div class="s-body">${W().crackFix}</div>
+        <div class="s-actions"><button class="btn" id="fx">${W().crackBtn}</button></div>`);
       $('#fx', sh).onclick = () => {
         rs.broken = true; o.broken = true; saveRun(); sfx('smash');
         closeSheet();
-        setTimeout(() => openBonus('Скриня за стіною', 'Схованка Ордену'), 250);
+        setTimeout(() => openBonus(W().chestTitle, W().chestK), 250);
       };
       return;
     }
     const sh = openSheet(`
-      <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">Стіна</div><div class="s-title">Тріснута кладка</div></div></div>
-      <div class="s-body">Крізь щілину щось блищить, але цеглини міцно сидять.<br><span class="dim">Без Зварювальника-Муляра її не розібрати.</span></div>
+      <div class="s-head"><div class="s-icon">${iconImg(o)}</div><div><div class="s-kicker">Стіна</div><div class="s-title">${W().crackTitle}</div></div></div>
+      <div class="s-body">${W().crackNo}</div>
       <div class="s-actions"><button class="btn dark" id="ok">Іти далі</button></div>`, { cls: 'compact' });
     $('#ok', sh).onclick = closeSheet;
     return;
@@ -716,32 +773,32 @@ function openDoor(o, feedback = null) {
   }
 
   const sh = openSheet(`
-    <div class="s-head"><div class="s-icon"><img src="${spriteURL(type.sprite, o.w > 1 ? 1 : 3)}" alt=""></div>
-      <div><div class="s-kicker">Двері · зал ${S.run.room + 1}</div><div class="s-title">${type.name}</div></div></div>
+    <div class="s-head"><div class="s-icon"><img src="${spriteURL(type.sprite, SPR[type.sprite].w > 16 ? 1 : 3)}" alt=""></div>
+      <div><div class="s-kicker">${W().doorK} ${S.run.room + 1}</div><div class="s-title">${type.name}</div></div></div>
     <div class="rules">${type.rules.map((r) => `<div class="rule"><span>${welder && /\+\d+ с/.test(r) ? r.replace(/\+(\d+) с/g, (m, d) => `+${d / 2} с (муляр)`) : r}</span></div>`).join('')}</div>
     ${qs.length > 1 ? `<div class="q-step">${qs.map((_, i) => `<i class="${i < qi ? 'done' : i === qi ? 'cur' : ''}"></i>`).join('')}</div>` : ''}
     ${givenHTML(o, qs, qi)}
     <div class="q-text">${q.text}</div>
     ${answerUI}
     <div class="feedback ${feedback ? feedback.cls : ''}" id="fb">${feedback ? feedback.html : ''}</div>
-    ${rs.scrolls[qi] ? `<div class="helper"><b>Сувій мудреця:</b> ${q.hint}</div>` : ''}
+    ${rs.scrolls[qi] ? `<div class="helper"><b>${W().scrollHint}:</b> ${q.hint}</div>` : ''}
     <div class="s-actions stack" id="door-actions">
-      ${type.key && inv.key ? `<button class="btn ghost" id="d-key"><img src="${iconURL('key', 2)}" alt="">Відчинити ключем (є ${inv.key})</button>` : ''}
-      ${inv.scroll && !rs.scrolls[qi] ? `<button class="btn ghost" id="d-scroll"><img src="${iconURL('scroll', 2)}" alt="">Розгорнути сувій мудреця (є ${inv.scroll})</button>` : ''}
+      ${type.key && inv.key ? `<button class="btn ghost" id="d-key"><img src="${iconURL(invIcon('key'), 2)}" alt="">${W().key} (є ${inv.key})</button>` : ''}
+      ${inv.scroll && !rs.scrolls[qi] ? `<button class="btn ghost" id="d-scroll"><img src="${iconURL(invIcon('scroll'), 2)}" alt="">${W().scroll} (є ${inv.scroll})</button>` : ''}
       ${type.giveUp && rs.fails >= type.giveUp ? `<button class="btn ghost" id="d-giveup">Пройти зі штрафом +${pen(type.giveUpPenalty)} с</button>` : ''}
-      <button class="btn dark" id="d-close">Відійти й пошукати підказки</button>
+      <button class="btn dark" id="d-close">${W().leave}</button>
     </div>
   `);
 
   const wrong = (el) => {
     let p = pen(type.penalty);
     let msg = '';
-    if (p > 0 && inv.shield > 0) { inv.shield--; msg = 'Неправильно, але <b>щит паладина</b> поглинув штраф.'; p = 0; renderInv(); }
+    if (p > 0 && inv.shield > 0) { inv.shield--; msg = W().shieldAbsorb; p = 0; renderInv(); }
     else if (p > 0) msg = `Неправильно. +${p} с до часу.`;
     else msg = 'Неправильно. Штрафу немає, спробуй ще.';
     S.run.penalty += p; S.run.mistakes++; rs.fails++; rs.failsQ[qi] = (rs.failsQ[qi] || 0) + 1;
     saveRun(); sfx('wrong'); if (p) bumpTimer();
-    if (type.giveUp && rs.fails === type.giveUp) msg += ' Двері терпіння тепер дозволяють пройти зі штрафом.';
+    if (type.giveUp && rs.fails === type.giveUp) msg += W().patienceNow;
     return msg;
   };
 
@@ -752,7 +809,7 @@ function openDoor(o, feedback = null) {
     else rs.qi = qi + 1;
     saveRun();
     if (rs.qi >= qs.length) {
-      openDoorDone(o, note === 'skip' ? 'Мудрець усміхається: з першої спроби! Друге питання він пропускає.' : null);
+      openDoorDone(o, note === 'skip' ? W().sage : null);
     } else {
       openDoor(o, { cls: 'good', html: 'Правильно! Наступне випробування.' });
     }
@@ -786,11 +843,11 @@ function openDoor(o, feedback = null) {
 
   $('#d-close', sh).onclick = closeSheet;
   const keyB = $('#d-key', sh);
-  if (keyB) keyB.onclick = () => { inv.key--; sfx('key'); saveRun(); renderInv(); openDoorDone(o, 'Ключ клацнув у замку.'); };
+  if (keyB) keyB.onclick = () => { inv.key--; sfx('key'); saveRun(); renderInv(); openDoorDone(o, W().keyDone); };
   const scB = $('#d-scroll', sh);
   if (scB) scB.onclick = () => { inv.scroll--; rs.scrolls[qi] = true; sfx('read'); saveRun(); renderInv(); openDoor(o); };
   const guB = $('#d-giveup', sh);
-  if (guB) guB.onclick = () => { S.run.penalty += pen(type.giveUpPenalty); saveRun(); bumpTimer(); openDoorDone(o, `Двері терпіння зглянулися. +${pen(type.giveUpPenalty)} с.`); };
+  if (guB) guB.onclick = () => { S.run.penalty += pen(type.giveUpPenalty); saveRun(); bumpTimer(); openDoorDone(o, `${W().giveUp} +${pen(type.giveUpPenalty)} с.`); };
 }
 
 function openDoorDone(o, note) {
@@ -803,14 +860,14 @@ function openDoorDone(o, note) {
   const last = S.run.room === curLevel().rooms.length - 1;
   if (note) toast(note, 2600);
   if (last) { setTimeout(() => game.walkIntoDoor(), 500); return; }
-  setTimeout(() => openBonus('Двері відчинено!', 'Обери нагороду', () => game.walkIntoDoor()), 450);
+  setTimeout(() => openBonus(W().opened, 'Обери нагороду', () => game.walkIntoDoor()), 450);
 }
 
 function drawBonuses(level, count = 3) {
   const inv = S.run.inv;
   const cfg = level.bonus || { rare: Object.keys(BONUSES), legendary: [], legendaryChance: 0 };
   const w = (k) => (cfg.weights && cfg.weights[k] != null ? cfg.weights[k] : 1);
-  const usable = (k) => !(k === 'boots' && inv.boots);
+  const usable = (k) => !(effOf(k) === 'boots' && inv.boots) && !(effOf(k) === 'jet' && inv.jet);
   const out = [];
   for (let i = 0; i < count; i++) {
     const tier = Math.random() < cfg.legendaryChance ? 'legendary' : 'rare';
@@ -828,12 +885,15 @@ function drawBonuses(level, count = 3) {
 
 function applyBonus(k) {
   const inv = S.run.inv;
-  if (k === 'key') inv.key++;
-  else if (k === 'shield') inv.shield++;
-  else if (k === 'scroll') inv.scroll++;
-  else if (k === 'boots') { inv.boots = true; game.setSpeed(2); }
+  const e = effOf(k);
+  if (e === 'key') inv.key++;
+  else if (e === 'shield') inv.shield++;
+  else if (e === 'scroll') inv.scroll++;
+  else if (e === 'boots') { inv.boots = true; game.setSpeed(2); }
+  else if (e === 'jet') { inv.jet = true; game.setDoubleJump?.(true); }
   else if (BONUSES[k].time) { S.run.bonusTime += BONUSES[k].time; renderTimer(); }
 }
+function invIcon(k) { const M = { ...INV, ...(curLevel().inv || {}) }; return M[k][0]; }
 
 function bonusCard(k, tier, attrs = '') {
   const B = BONUSES[k], T = TIERS[tier];
@@ -862,22 +922,24 @@ function openBonus(title, kicker, then) {
 // ---------- міфічні двері ----------
 function openMythic(o, stage = 'warn') {
   const rs = curRS();
-  const type = DOOR_TYPES.mythic;
+  const type = DOOR_TYPES[o.door || 'mythic'];
+  const badge = o.badge || 'mythic';
+  const reward = curLevel().mythicReward || ['key', 'eternity'];
   const head = (kicker, title) => `<div class="s-head"><div class="s-icon mythic-ic"><img src="${spriteURL(game.spriteName(o), 3)}" alt=""></div>
     <div><div class="s-kicker mythic-k">${kicker}</div><div class="s-title">${title}</div></div></div>`;
   if (rs.mythic === 'won') {
-    const sh = openSheet(`${head('Міфічні двері', 'Скарб уже твій')}<div class="s-body">За дверима порожня ніша і фіолетовий пил. Бейдж «Міфічний» уже у твоїй колекції.</div><div class="s-actions"><button class="btn dark" id="ok">Іти далі</button></div>`, { cls: 'compact mythic-sheet' });
+    const sh = openSheet(`${head(type.name, 'Скарб уже твій')}<div class="s-body">За дверима порожня ніша і фіолетовий пил. «${BADGES[badge].name}» уже у твоїй колекції.</div><div class="s-actions"><button class="btn dark" id="ok">Іти далі</button></div>`, { cls: 'compact mythic-sheet' });
     $('#ok', sh).onclick = closeSheet; return;
   }
   if (rs.mythic === 'lost') {
-    const sh = openSheet(`${head('Міфічні двері', 'Від дверей лишився пил')}<div class="s-body">Друга спроба не передбачена. Але в наступному забігу двері з'являться знову, з новими числами.</div><div class="s-actions"><button class="btn dark" id="ok">Іти далі</button></div>`, { cls: 'compact mythic-sheet' });
+    const sh = openSheet(`${head(type.name, W().mythicLost)}<div class="s-body">Друга спроба не передбачена. Але в наступному забігу вони з'являться знову, з новими числами.</div><div class="s-actions"><button class="btn dark" id="ok">Іти далі</button></div>`, { cls: 'compact mythic-sheet' });
     $('#ok', sh).onclick = closeSheet; return;
   }
   if (stage === 'warn') {
     sfx('mythic');
     const sh = openSheet(`
       ${head('Необов’язкове випробування', type.name)}
-      <div class="mythic-warn">Увага: <b>лише одна спроба</b>. Помилишся, і двері розсиплються до кінця забігу.</div>
+      <div class="mythic-warn">Увага: <b>лише одна спроба</b>. Помилишся, і ${o.door === 'portal' ? 'портал згасне' : 'двері розсиплються'} до кінця забігу.</div>
       <div class="rules">${type.rules.map((r) => `<div class="rule"><span>${r}</span></div>`).join('')}</div>
       <div class="s-actions stack">
         <button class="btn mythic-btn" id="m-go">Ризикнути</button>
@@ -908,16 +970,16 @@ function openMythic(o, stage = 'warn') {
     if (Number.isNaN(x)) { const fb = $('#fb', sh); fb.className = 'feedback info'; fb.textContent = 'Введи число (можна з комою). Спробу не витрачено.'; return; }
     if (numOk(x, q.answer)) {
       rs.mythic = 'won'; o.state = 'won'; S.run.mythic = true;
-      applyBonus('key'); applyBonus('eternity');
-      const fresh = earnBadge('mythic');
-      saveRun(); renderInv('key'); sfx('mythic'); sfx('door');
+      reward.forEach(applyBonus);
+      const fresh = earnBadge(badge);
+      saveRun(); renderInv(reward[0]); sfx('mythic'); sfx('door');
       const sh2 = openSheet(`
         <div class="mythic-win">
-          <img class="mythic-badge" src="${iconURL('badge_mythic', 7)}" alt="">
-          <div class="s-kicker mythic-k">Міфічні двері підкорено</div>
-          <div class="s-title">Бейдж «${BADGES.mythic.name}»${fresh ? '' : ' (уже був)'}</div>
-          <p class="note">Його бачитимуть у рейтингу поруч із твоїм ніком.</p>
-          <div class="bonuses">${bonusCard('key', 'legendary', 'disabled')}${bonusCard('eternity', 'mythic', 'disabled')}</div>
+          <img class="mythic-badge" src="${iconURL(BADGES[badge].icon, 7)}" alt="">
+          <div class="s-kicker mythic-k">${type.name}: підкорено</div>
+          <div class="s-title">«${BADGES[badge].name}»${fresh ? '' : ' (уже була)'}</div>
+          <p class="note">Її бачитимуть у рейтингу поруч із твоїм ніком.</p>
+          <div class="bonuses">${bonusCard(reward[0], 'legendary', 'disabled')}${bonusCard(reward[1], 'mythic', 'disabled')}</div>
           <div class="s-actions"><button class="btn mythic-btn" id="ok">Забрати все</button></div>
         </div>`, { cls: 'mythic-sheet', dismiss: false });
       confetti(['#a259ff', '#d6b0ff', '#7c3fd0', '#fff']);
@@ -926,13 +988,21 @@ function openMythic(o, stage = 'warn') {
       rs.mythic = 'lost'; o.state = 'lost';
       saveRun(); sfx('crumble');
       const sh2 = openSheet(`
-        ${head('Двері розсипалися', 'Цього разу ні')}
+        ${head(o.door === 'portal' ? 'Портал згас' : 'Двері розсипалися', 'Цього разу ні')}
         <div class="s-body">Правильна відповідь: <b>${String(q.answer).replace('.', ',')} ${q.unit}</b>.<br>Розв’язок: ${q.hint || ''}</div>
-        <p class="note">Штрафу немає. Міфічні двері чекатимуть у наступному забігу з новими числами.</p>
+        <p class="note">Штрафу немає. ${type.name} чекатиме в наступному забігу з новими числами.</p>
         <div class="s-actions"><button class="btn dark" id="ok">Іти далі</button></div>`, { cls: 'mythic-sheet' });
       $('#ok', sh2).onclick = closeSheet;
     }
   };
+}
+
+function onHurt() {
+  if (!S.run) return;
+  const p = S.run.hero.cls === 'welder' ? 2.5 : 5;
+  S.run.penalty += p;
+  saveRun(); bumpTimer(); renderTimer();
+  toast(W().hurt.replace('+5', '+' + String(p).replace('.', ',')), 1200);
 }
 
 function onExit() {
@@ -973,11 +1043,11 @@ async function victory() {
   delete S.rtCache[entry.level];
   const newBadges = [];
   if (!hadBoth && localBadges().includes('both')) { earnBadge('both'); newBadges.push('both'); }
-  if (run.mythic) newBadges.push('mythic');
+  if (run.mythic) newBadges.push(L.mythicBadge || 'mythic');
 
   const sh = openSheet(`
     <div class="win">
-      <img class="win-crown" src="${iconURL('crown', 6)}" alt="">
+      <img class="win-crown" src="${iconURL(L.winIcon || 'crown', 6)}" alt="">
       <div class="win-k">Рівень ${ROMAN[L.id]} · ${L.title}</div>
       <div class="win-t">${(L.win || {}).title || 'Печать зламано!'}</div>
       <div class="note">${(L.win || {}).text || ''}</div>
@@ -1004,10 +1074,15 @@ async function victory() {
   $('#w-again', sh).onclick = () => { closeSheet(); exitGame(); startLevel(entry.level); };
 
   if (ratingEnabled()) {
-    const ok = await submitResult(entry);
-    if (!ok) { S.pending.push(entry); LS.set('pending', S.pending); }
+    const res = await submitResult(entry);
+    if (!res) { S.pending.push(entry); LS.set('pending', S.pending); }
     const el = $('#w-sent');
-    if (el) el.textContent = ok ? 'Результат записано в рейтинг ✓' : 'Немає зв\'язку, результат надішлеться пізніше автоматично.';
+    if (el) {
+      let msg = res ? 'Результат записано в рейтинг ✓' : 'Немає зв\'язку, результат надішлеться пізніше автоматично.';
+      if (res && res.award) msg += ` <b class="award">+${res.award} бали в рейтинг групи!</b>`;
+      else if (res && !entry.studentId) msg += ' <span class="dim">Обери себе в профілі, і за перше проходження рівня отримаєш +3 бали в рейтинг групи.</span>';
+      el.innerHTML = msg;
+    }
   }
 }
 
@@ -1118,3 +1193,6 @@ flushPending();
 if (!S.profile) openProfile(true);
 else if (!S.hero) openHeroPicker(true);
 showTab('levels');
+
+// для перевірки: ?debug відкриває стан у консолі
+if (/[?&]debug\b/.test(location.search)) window.__delta = { S, engines, get game() { return game; } };

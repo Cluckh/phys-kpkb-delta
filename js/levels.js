@@ -1,4 +1,5 @@
 import { LEVEL2 } from './level2.js';
+import { LEVEL3 } from './level3.js';
 // Рівні й кімнати. Числа в задачах генеруються з «зерна» забігу,
 // тож у кожного гравця свої значення, а підказки в кімнаті з ними збігаються.
 
@@ -26,6 +27,31 @@ export const DOOR_TYPES = {
   newton: {
     name: 'Печать Ньютона', sprite: 'seal', penalty: 30, key: false,
     rules: ['Фінал: 3 випробування поспіль', 'Кожна помилка: +30 с', 'Ні ключі, ні хитрощі тут не працюють'],
+  },
+  // ----- рівень III, космічна станція -----
+  hatch: {
+    name: 'Вантажний люк', sprite: 'hatch', penalty: 30, key: true,
+    rules: ['Кожна помилка: +30 с', 'Картка доступу відчиняє без відповіді'],
+  },
+  ffield: {
+    name: 'Силове поле', sprite: 'ffield', penalty: 0, key: false,
+    rules: ['Вимикається тільки правильною відповіддю', 'Помилки без штрафу, але картка тут безсила'],
+  },
+  airlock: {
+    name: 'Шлюз терпіння', sprite: 'airlock', penalty: 20, key: true, giveUp: 3, giveUpPenalty: 60,
+    rules: ['Кожна помилка: +20 с', 'Після 3 помилок шлюз пропустить за +60 с', 'Картка доступу відчиняє без відповіді'],
+  },
+  ai: {
+    name: 'ШІ-ядро «Дельта»', sprite: 'ai_door', penalty: 30, key: false, skipSecond: true,
+    rules: ['ШІ ставить 2 питання, кожна помилка: +30 с', 'Відповіси на перше з першої спроби, і друге ШІ пропустить', 'Картка не діє: ШІ не обдуриш'],
+  },
+  core: {
+    name: 'Реакторна печать', sprite: 'core', penalty: 30, key: false,
+    rules: ['Фінал: 3 розрахунки поспіль', 'Кожна помилка: +30 с', 'Ні картка, ні хитрощі тут не працюють'],
+  },
+  portal: {
+    name: 'Міфічний портал', sprite: 'portal', mythic: true, penalty: 0, key: false,
+    rules: ['Лише <b>одна спроба</b>: помилишся, і портал згасне до кінця забігу', 'Штрафу часу немає', 'Картка і чип ШІ тут не діють', 'Нагорода: картка доступу, міфічний бонус «Сингулярність» і <b>Медаль Джоуля</b>'],
   },
   mythic: {
     name: 'Міфічні двері', sprite: 'door_mythic', mythic: true, penalty: 0, key: false,
@@ -387,7 +413,7 @@ export const LEVELS = [
     win: { title: 'Печать зламано!', text: 'Орден Дельти визнає тебе паладином руху.' },
   },
   LEVEL2,
-  { id: 3, title: 'Енергія', subtitle: 'Робота · Потужність · Енергія', locked: true },
+  LEVEL3,
 ];
 
 export const BONUSES = {
@@ -396,6 +422,15 @@ export const BONUSES = {
   scroll: { name: 'Сувій мудреця', icon: 'scroll', text: 'На будь-яких дверях покаже, як рахувати відповідь (з твоїми числами).' },
   hourglass: { name: 'Пісочний годинник', icon: 'hourglass', text: 'Одразу −20 с від твого часу.', time: 20 },
   boots: { name: 'Чоботи-скороходи', icon: 'boots', text: 'Ходиш удвічі швидше до кінця рівня.' },
+  // космічні бонуси рівня III; «as» — на який звичайний бонус схожа дія
+  card: { name: 'Картка доступу', icon: 'card', as: 'key', text: 'Відчиняє люк чи шлюз без відповіді.' },
+  barrier: { name: 'Енергощит', icon: 'barrier', as: 'shield', text: 'Наступна помилка не додасть штрафу.' },
+  chip: { name: 'Чип ШІ-підказки', icon: 'chip', as: 'scroll', text: 'На будь-яких дверях ШІ покаже, як рахувати відповідь (з твоїми числами).' },
+  battery: { name: 'Батарея', icon: 'battery', text: 'Одразу −20 с від твого часу.', time: 20 },
+  thrusters: { name: 'Прискорювачі', icon: 'thrusters', as: 'boots', text: 'Бігаєш швидше і стрибаєш трохи вище до кінця рівня.' },
+  jetpack: { name: 'Джетпак', icon: 'jetpack', as: 'jet', text: 'Другий стрибок просто в повітрі до кінця рівня.' },
+  warp: { name: 'Варп-годинник', icon: 'warp', text: 'Одразу −45 с від твого часу.', time: 45 },
+  singularity: { name: 'Сингулярність', icon: 'singularity', text: 'Одразу −60 с від твого часу.', time: 60 },
   chronos: { name: 'Годинник Хроноса', icon: 'chronos', text: 'Одразу −45 с від твого часу.', time: 45 },
   eternity: { name: 'Пісок вічності', icon: 'eternity', text: 'Одразу −60 с від твого часу.', time: 60 },
 };
@@ -409,6 +444,7 @@ export const TIERS = {
 export const BADGES = {
   both: { name: 'Магістр Ордену', text: 'Пройдено обидва рівні', icon: 'badge_both' },
   mythic: { name: 'Міфічний', text: 'Відчинено міфічні двері', icon: 'badge_mythic' },
+  joule: { name: 'Медаль Джоуля', text: 'Підкорено міфічний портал рівня III', icon: 'badge_joule' },
 };
 
 export function graphSVG(type, opts = {}) {

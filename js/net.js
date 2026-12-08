@@ -42,12 +42,12 @@ export async function submitResult(entry) {
       body,
     });
     const j = await res.json();
-    return !!j.ok;
+    return j.ok ? j : false;
   } catch (e) {
     // запасний шлях: відправка «наосліп», без читання відповіді
     try {
       await fetch(CONFIG.RATING_URL, { method: 'POST', mode: 'no-cors', body });
-      return true;
+      return { ok: true, blind: true };
     } catch (e2) {
       return false;
     }

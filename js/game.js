@@ -171,7 +171,7 @@ export class Game {
   }
 
   onPointer(e) {
-    if (this.locked || !this.room) return;
+    if (!this.running || this.locked || !this.room) return;
     e.preventDefault();
     const p = this.toWorld(e);
     const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);

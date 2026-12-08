@@ -392,3 +392,33 @@ b{color:var(--gold-hi);font-weight:700}
 .badge-ic{width:18px;height:18px;image-rendering:pixelated}
 @media (max-width:380px){.badges{grid-template-columns:1fr}}
 .f sub,.formula sub,.given-it sub{font-style:normal;font-family:var(--f-ui);font-size:.7em}
+
+/* ---------- рівень III: космос і платформер ---------- */
+body.space{
+  --gold:#38d6ff; --gold-hi:#b8f3ff; --gold-lo:#1478a8;
+  --panel:#070b18; --panel-2:#0c1326; --line:#14203d; --line-2:#1f3160; --muted:#7f8fb6;
+  background:radial-gradient(900px 380px at 50% -160px, rgba(56,120,255,.22), transparent 70%), #02030a;
+}
+body.space .sheet{background:#070b18;border-color:#1f3160}
+.stage{position:relative}
+.stage.plat{padding:0;display:block;overflow:hidden}
+.stage.plat #cv{border-radius:0;box-shadow:none}
+.pad{position:absolute;left:0;right:0;bottom:calc(10px + var(--safe-b));display:flex;justify-content:space-between;align-items:flex-end;padding:0 12px;pointer-events:none;z-index:5;user-select:none;-webkit-user-select:none}
+.pad[hidden]{display:none}
+.pad-l,.pad-r{display:flex;gap:12px;pointer-events:auto}
+.pad-b{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:rgba(10,18,40,.55);border:2px solid rgba(56,214,255,.45);color:#b8f3ff;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);touch-action:none;transition:transform .06s,background .06s}
+.pad-b svg{width:28px;height:28px}
+.pad-b.on{transform:scale(.92);background:rgba(56,214,255,.35)}
+.pad-b.jump{width:76px;height:76px;border-color:rgba(255,178,56,.7);color:#ffd28a}
+.pad-b.act{font-size:12px;font-weight:800;letter-spacing:.02em;opacity:.55}
+.pad-b.act.ready{opacity:1;border-color:#38d6ff;box-shadow:0 0 18px rgba(56,214,255,.55)}
+.pad-keys{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);font-size:11px;color:#7f8fb6;white-space:nowrap;pointer-events:none}
+@media (pointer:coarse){ .pad-keys{display:none} }
+@media (pointer:fine){ .pad-l,.pad-r{opacity:.55} }
+.level.space{background:linear-gradient(160deg,#0b1430,#04060f 70%);border-color:#1f3d7a}
+.level.space .level-deco{color:rgba(56,214,255,.1)}
+.level.space .level-n{color:#38d6ff}
+.level.space .level-go{background:#38d6ff;color:#02030a}
+.chip.tag{color:#b8f3ff;border-color:#1f6f9a;background:rgba(56,214,255,.1)}
+.award{display:block;margin-top:6px;color:var(--plus);font-size:15px}
+.sent .dim{display:block;margin-top:4px}
