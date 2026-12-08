@@ -477,9 +477,12 @@ export class Platformer {
   updateCam(dt, snap) {
     const W = this.cols * T, H = this.rows * T;
     let tx = this.p.x * T - this.viewW / 2;
-    let ty = (this.p.y - 1.2) * T - this.viewH * 0.55;
+    // insetT/insetB — смуги, закриті панеллю зверху й кнопками знизу (альбомний режим):
+    // камера тримає героя й підлогу у вільній частині екрана
+    const iT = this.insetT || 0, iB = this.insetB || 0, freeH = this.viewH - iT - iB;
+    let ty = (this.p.y - 1.2) * T - iT - freeH * 0.55;
     tx = W <= this.viewW ? (W - this.viewW) / 2 : Math.max(0, Math.min(W - this.viewW, tx));
-    ty = H <= this.viewH ? (H - this.viewH) / 2 : Math.max(0, Math.min(H - this.viewH, ty));
+    ty = H <= freeH ? (H - freeH) / 2 - iT : Math.max(-iT, Math.min(H - this.viewH + iB, ty));
     if (snap) { this.cam.x = tx; this.cam.y = ty; return; }
     const a = Math.min(1, dt * 7);
     this.cam.x += (tx - this.cam.x) * a;
@@ -497,6 +500,9 @@ export class Platformer {
     this.cv.style.width = cssW + 'px';
     this.cv.style.height = cssH + 'px';
     this.viewW = Math.ceil(W / k); this.viewH = Math.ceil(H / k);
+    const land = rows === 9;
+    this.insetT = land ? Math.ceil((46 * dpr) / k) : 0;   // меню й таймер
+    this.insetB = land ? Math.ceil((92 * dpr) / k) : 0;   // кнопки руху й стрибка
     this.pix = makeCanvas(this.viewW, this.viewH);
     this.pg = this.pix.getContext('2d');
     if (this.room) this.snapCam();

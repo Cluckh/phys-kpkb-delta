@@ -446,7 +446,8 @@ body.space .sheet{background:#070b18;border-color:#1f3160}
   #scr-game.plat .hud-room-name{white-space:nowrap;font-size:13px}
   #scr-game.plat .hud-timer{height:34px;min-width:72px;font-size:14px}
   #scr-game.plat .iconbtn{width:36px;height:36px}
-  #scr-game.plat .inv{position:absolute;right:0;top:56px;z-index:6;padding:0 calc(10px + env(safe-area-inset-right,0px)) 0 0;pointer-events:none}
+  #scr-game.plat .inv{position:absolute;left:0;top:50px;z-index:6;flex-direction:row;align-items:center;padding:0 0 0 calc(10px + env(safe-area-inset-left,0px));pointer-events:none}
+  #scr-game.plat .inv-it{height:26px;font-size:12px}
   #scr-game.plat .inv-hint{display:none}
   #scr-game.plat .pad-b{width:58px;height:58px;background:rgba(10,18,40,.32)}
   #scr-game.plat .pad-b.jump{width:68px;height:68px}
