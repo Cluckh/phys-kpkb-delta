@@ -631,6 +631,30 @@ function openMenu() {
   $('#m-restart', sh).onclick = () => confirmRestart(S.run.level);
 }
 
+// ---------- вбудована клавіатура для чисел ----------
+// На телефоні системна клавіатура закриває пів екрана, тож числа вводимо компактними кнопками.
+// На ПК можна і клавіатурою, і кнопками.
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const KEYPAD = `<div class="keypad" aria-label="Цифри">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ',', '−', '⌫']
+  .map((k) => `<button type="button" class="kp${k === '⌫' ? ' kp-del' : ''}" data-k="${k}">${k}</button>`).join('')}</div>`;
+function keypad(sh, input) {
+  if (COARSE) { input.setAttribute('inputmode', 'none'); input.readOnly = true; }
+  else setTimeout(() => input.focus({ preventScroll: true }), 280);
+  const kp = $('.keypad', sh);
+  if (!kp) return;
+  kp.addEventListener('pointerdown', (e) => e.preventDefault()); // не забирати фокус і не відкривати системну клавіатуру
+  kp.onclick = (e) => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    const k = b.dataset.k; let v = input.value;
+    if (k === '⌫') v = v.slice(0, -1);
+    else if (k === '−') v = v.startsWith('-') ? v.slice(1) : '-' + v;
+    else if (k === ',') { if (!/[.,]/.test(v)) v = (v === '' || v === '-' ? v + '0' : v) + ','; }
+    else if (v.replace(/[^0-9]/g, '').length < 12) v = (v === '0' ? '' : v === '-0' ? '-' : v) + k;
+    input.value = v;
+    sfx('tap');
+  };
+}
+
 // ---------- взаємодія з предметами ----------
 function iconImg(o) {
   const name = game.spriteName(o);
@@ -781,7 +805,7 @@ function openDoor(o, feedback = null) {
       <input class="input" id="ans" inputmode="decimal" enterkeyhint="done" placeholder="?" aria-label="Відповідь">
       <span class="unit">${q.unit}</span>
       <button class="btn" type="submit">OK</button>
-    </form>`;
+    </form>${KEYPAD}`;
   } else {
     const off = radio ? (q.correct + 1 + (S.run.seed % (q.options.length - 1))) % q.options.length : -1;
     const graphs = q.kind === 'graph';
@@ -835,7 +859,7 @@ function openDoor(o, feedback = null) {
 
   if (q.kind === 'num') {
     const input = $('#ans', sh);
-    setTimeout(() => input.focus({ preventScroll: true }), 280);
+    keypad(sh, input);
     $('#ans-form', sh).onsubmit = (e) => {
       e.preventDefault();
       const x = parseNum(input.value);
@@ -976,11 +1000,11 @@ function openMythic(o, stage = 'warn') {
       <input class="input" id="ans" inputmode="decimal" enterkeyhint="done" placeholder="?" aria-label="Відповідь">
       <span class="unit">${q.unit}</span>
       <button class="btn mythic-btn" type="submit">OK</button>
-    </form>
+    </form>${KEYPAD}
     <div class="feedback" id="fb"></div>
     <div class="s-actions"><button class="btn dark" id="m-no">Відійти (спробу не витрачено)</button></div>`, { cls: 'mythic-sheet', dismiss: true });
   const input = $('#ans', sh);
-  setTimeout(() => input.focus({ preventScroll: true }), 280);
+  keypad(sh, input);
   $('#m-no', sh).onclick = closeSheet;
   $('#ans-form', sh).onsubmit = (e) => {
     e.preventDefault();

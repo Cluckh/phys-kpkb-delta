@@ -460,3 +460,12 @@ body.space .sheet{background:#070b18;border-color:#1f3160}
 .ios-hint{border-color:var(--gold-lo);background:linear-gradient(180deg,#0b1430,#04060f)}
 .ios-hint-t{font-family:var(--f-display);font-weight:700;font-size:15px;margin-bottom:6px;color:var(--gold-hi)}
 .ios-hint .linkbtn{margin-top:8px}
+
+/* вбудована клавіатура для чисел */
+.keypad{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}
+.kp-del{grid-column:span 2}
+.kp{height:40px;border-radius:10px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--text);font:700 18px/1 var(--f-ui);font-variant-numeric:tabular-nums;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.kp:active{background:var(--line-2);transform:scale(.96)}
+.kp-del{color:var(--gold-hi)}
+.mythic-sheet .kp{background:#1a0f2e;border-color:#3a2560}
+@media (pointer:fine){.kp{height:34px;font-size:16px}}
