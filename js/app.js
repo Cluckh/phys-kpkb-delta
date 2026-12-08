@@ -3,6 +3,7 @@ import { LEVELS, DOOR_TYPES, BONUSES, TIERS, BADGES, graphSVG, boardGraphSVG } f
 import { CLASSES, heroSprite, heroURL, iconURL, spriteURL, SPR } from './art.js';
 import './art-space.js';
 import { initAudio, setMusic, setSfx, setMood, setStyle, sfx } from './audio.js';
+import { startSnow } from './snow.js';
 import { Game } from './game.js';
 import { Platformer } from './platformer.js';
 
@@ -225,9 +226,9 @@ function openProfile(first = false) {
   let studentId = p.studentId || '';
 
   const sh = openSheet(`
-    <div class="s-kicker">${first ? 'Ласкаво просимо до Ордену' : 'Профіль'}</div>
-    <div class="s-title">${first ? 'Хто ти, мандрівнику?' : 'Змінити дані'}</div>
-    ${first ? `<p class="note" style="margin-top:8px">Δ означає зміну. Паладини Ордену Дельти стережуть замок, де все підкоряється законам руху. Пройди зали, відчини двері правильними відповідями і потрап у рейтинг.</p>` : ''}
+    <div class="s-kicker">${first ? 'Ласкаво просимо на борт' : 'Профіль'}</div>
+    <div class="s-title">${first ? 'Хто ти, кадете?' : 'Змінити дані'}</div>
+    ${first ? `<p class="note" style="margin-top:8px">Δ означає зміну. Орден Дельти вивчає світ, де все підкоряється законам фізики: від старого замку до космічної станції. Проходь рівні, відчиняй двері правильними відповідями і потрап у рейтинг.</p>` : ''}
     <div class="field">
       <div class="label">Група <i>бажано, для рейтингу</i></div>
       <div id="p-groups"></div>
@@ -303,7 +304,7 @@ function openHeroPicker(first = false) {
   const sh = openSheet(`
     <div class="s-kicker">${first ? 'Крок 2 / 2' : 'Герой'}</div>
     <div class="s-title">Обери свого героя</div>
-    <p class="note" style="margin:6px 0 12px">Сучасні майстри в середньовічному замку. Кожен клас має свою перевагу.</p>
+    <p class="note" style="margin:6px 0 12px">Сучасні майстри: і в замку, і на космічній станції. Кожен клас має свою перевагу.</p>
     <div class="hp-stage"><canvas id="hp-cv" width="16" height="24"></canvas></div>
     <div class="seg"><button data-g="m">Він</button><button data-g="f">Вона</button></div>
     <div class="classes" id="hp-classes"></div>
@@ -1171,7 +1172,7 @@ async function renderRating(refetch) {
     ${note}
     <div class="rows">${
       !list ? (S.rtState === 'error' ? `<div class="empty"><b>Не вдалося завантажити</b>Перевір інтернет і натисни «оновити».</div>` : `<div class="empty">Завантажую…</div>`)
-      : !list.length ? `<div class="empty"><b>Поки що порожньо</b>Будь першим, хто зламає печать Паладина.</div>`
+      : !list.length ? `<div class="empty"><b>Поки що порожньо</b>Будь першим, хто пройде цей рівень.</div>`
       : list.map((r, i) => {
         const rank = i + 1;
         const meta = [r.group ? 'гр. ' + r.group : '', r.student].filter(Boolean).join(' · ') || 'без групи';
@@ -1202,6 +1203,7 @@ flushPending();
 if (!S.profile) openProfile(true);
 else if (!S.hero) openHeroPicker(true);
 showTab('levels');
+startSnow();
 
 // для перевірки: ?debug відкриває стан у консолі
 if (/[?&]debug\b/.test(location.search)) window.__delta = { S, engines, get game() { return game; } };
