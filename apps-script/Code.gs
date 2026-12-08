@@ -17,7 +17,8 @@
  * Налаштування (Налаштування проєкту ⚙ → Властивості скрипта):
  *   GITHUB_TOKEN — той самий токен, що й у скрипті Classroom (доступ лише до phys-kpkb-gamma);
  *   GITHUB_REPO  — за замовчуванням Cluckh/phys-kpkb-gamma;
- *   AWARD_LEVELS — за які рівні давати бали, за замовчуванням 1,2,3.
+ *   AWARD_LEVELS — за які рівні давати бали. Порожньо (за замовчуванням) = за всі рівні,
+ *                  зокрема майбутні IV, V…, без змін у скрипті. Напр. «1,2,3» — лише ці.
  *
  * Функції, які можна запускати вручну (обрати зверху → ▶ «Виконати»):
  *   perevirytyToken     — перевіряє, чи токен бачить рейтинг (нічого не пише);
@@ -187,7 +188,8 @@ const LOG_MAX = 30;
 const ROMAN_ = ['', 'I', 'II', 'III', 'IV', 'V'];
 
 function awardLevels_() {
-  const v = PropertiesService.getScriptProperties().getProperty('AWARD_LEVELS') || '1,2,3';
+  const v = PropertiesService.getScriptProperties().getProperty('AWARD_LEVELS');
+  if (!v) { const all = []; for (let i = 1; i <= 20; i++) all.push(i); return all; } // усі рівні, включно з майбутніми
   return v.split(/[,\s]+/).map(Number).filter(function (x) { return x > 0; });
 }
 
