@@ -442,7 +442,7 @@ export const TIERS = {
 };
 
 export const BADGES = {
-  both: { name: 'Магістр Ордену', text: 'Пройдено обидва рівні', icon: 'badge_both' },
+  both: { name: 'Магістр Ордену', text: 'Пройдено замок: рівні I і II', icon: 'badge_both' },
   mythic: { name: 'Міфічний', text: 'Відчинено міфічні двері', icon: 'badge_mythic' },
   joule: { name: 'Медаль Джоуля', text: 'Підкорено міфічний портал рівня III', icon: 'badge_joule' },
 };

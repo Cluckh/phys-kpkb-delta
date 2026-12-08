@@ -422,3 +422,7 @@ body.space .sheet{background:#070b18;border-color:#1f3160}
 .chip.tag{color:#b8f3ff;border-color:#1f6f9a;background:rgba(56,214,255,.1)}
 .award{display:block;margin-top:6px;color:var(--plus);font-size:15px}
 .sent .dim{display:block;margin-top:4px}
+
+.level.is-new{position:relative;box-shadow:0 0 0 1px #38d6ff55,0 0 24px #38d6ff33}
+.ribbon-new{position:absolute;top:10px;right:10px;z-index:2;font:800 11px/1 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:6px 9px;border-radius:999px;background:#ffcc33;color:#1a1200;box-shadow:0 0 12px #ffcc3388;animation:newpulse 1.6s ease-in-out infinite}
+@keyframes newpulse{50%{transform:scale(1.08)}}

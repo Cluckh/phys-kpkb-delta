@@ -389,12 +389,13 @@ function renderLevels() {
     </div>
 
     <div class="h2">Рівні</div>
-    ${LEVELS.map((L) => {
+    ${[...LEVELS].sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0)).map((L) => {
       if (L.locked) return `<div class="level locked"><div class="level-deco">0${L.id}</div><div class="level-n">Рівень ${ROMAN[L.id]}</div><div class="level-t">${L.title}</div><div class="level-s">${L.subtitle}</div></div>`;
       const best = bestLocal(L.id);
       const run = activeRun(L.id);
       const mine = !!run;
-      return `<button class="level ${L.theme === 'space' ? 'space' : ''}" data-level="${L.id}">
+      return `<button class="level ${L.theme === 'space' ? 'space' : ''} ${L.isNew ? 'is-new' : ''}" data-level="${L.id}">
+        ${L.isNew ? '<span class="ribbon-new">Новий</span>' : ''}
         <div class="level-deco">0${L.id}</div>
         <div class="level-n">Рівень ${ROMAN[L.id]}</div>
         <div class="level-t">${L.title}</div>
