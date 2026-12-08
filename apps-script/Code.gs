@@ -11,8 +11,9 @@
  *   joule  — підкорено міфічний портал рівня 3.
  *
  * БАЛИ В РЕЙТИНГ ГРУП (data.json у GitHub):
- *   за ПЕРШЕ проходження кожного рівня студент отримує +3 бали, якщо в грі обрав групу і себе.
- *   Кожне нарахування записується в лист «Бали за гру». Повторні проходження балів не дають.
+ *   перший пройдений рівень (будь-який) +3, кожен наступний НОВИЙ рівень +1, міфічні двері рівня
+ *   (уперше) ще +1. Лише якщо в грі обрано групу і себе. Повтори того самого рівня балів не дають.
+ *   Кожне нарахування записується в лист «Бали за гру».
  *
  * Налаштування (Налаштування проєкту ⚙ → Властивості скрипта):
  *   GITHUB_TOKEN — той самий токен, що й у скрипті Classroom (доступ лише до phys-kpkb-gamma);
@@ -22,6 +23,7 @@
  *
  * Функції, які можна запускати вручну (обрати зверху → ▶ «Виконати»):
  *   perevirytyToken     — перевіряє, чи токен бачить рейтинг (нічого не пише);
+ *   vypravytyRetroPerehlyanuty / vypravytyRetro — перерахунок ретро-балів за новою схемою (спершу перегляд);
  *   retroPerehlyanuty   — складає лист «Ретро-бали»: хто вже пройшов рівні I–II і ще не мав
  *                         ручних +3 (нічого не пише в рейтинг);
  *   retroNarakhuvaty    — нараховує бали за листом «Ретро-бали» одним записом на студента;
@@ -88,12 +90,14 @@ function doPost(e) {
       const sh = sheet_();
       const last = sh.getLastRow();
       const studentId = cut_(d.studentId, 40), groupId = cut_(d.groupId, 40);
-      let first = !!studentId;
+      let first = !!studentId, anyBefore = false, mythicBefore = false;
       if (last > 1) {
         const rows = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
         for (let i = 0; i < rows.length; i++) {
           if (runId && String(rows[i][COL.runId - 1]) === runId) return out_({ ok: true, duplicate: true });
-          if (first && String(rows[i][COL.studentId - 1]) === studentId && Number(rows[i][COL.level - 1]) === level) first = false;
+          if (!studentId || String(rows[i][COL.studentId - 1]) !== studentId) continue;
+          anyBefore = true;
+          if (Number(rows[i][COL.level - 1]) === level) { first = false; if (rows[i][COL.mythic - 1]) mythicBefore = true; }
         }
       }
       sh.appendRow([
@@ -103,10 +107,15 @@ function doPost(e) {
         cut_(d.hero, 20), cut_(d.groupId, 40), cut_(d.studentId, 40), cut_(d.device, 40), runId,
         d.mythic ? 1 : '',
       ]);
-      // +3 у рейтинг груп за перше проходження рівня
-      if (first && groupId && awardLevels_().indexOf(level) >= 0 && Number(d.rawMs) >= AWARD_MIN_RAW_MS && !awardedBefore_(studentId, level)) {
-        const res = awardOne_({ level: level, groupId: groupId, studentId: studentId, group: cut_(d.group, 12), student: cut_(d.student, 80), runId: runId });
-        if (res === 'ok') return out_({ ok: true, award: AWARD });
+      // бали в рейтинг груп: перший пройдений рівень +3, кожен наступний новий рівень +1,
+      // міфічні двері рівня (уперше) ще +1
+      if (studentId && groupId && awardLevels_().indexOf(level) >= 0 && Number(d.rawMs) >= AWARD_MIN_RAW_MS) {
+        const lvlPts = first && !awardedBefore_(studentId, level) ? (anyBefore || anyAwardBefore_(studentId) ? AWARD_NEXT : AWARD_FIRST) : 0;
+        const mythPts = d.mythic && !mythicBefore && !awardedBefore_(studentId, level, true) ? AWARD_MYTHIC : 0;
+        if (lvlPts || mythPts) {
+          const res = awardOne_({ level: level, lvlPts: lvlPts, mythPts: mythPts, groupId: groupId, studentId: studentId, group: cut_(d.group, 12), student: cut_(d.student, 80), runId: runId });
+          if (res === 'ok') return out_({ ok: true, award: lvlPts + mythPts });
+        }
       }
     } finally {
       lock.releaseLock();
@@ -172,7 +181,10 @@ function doGet(e) {
 
 /* ===================== БАЛИ В РЕЙТИНГ ГРУП ===================== */
 
-const AWARD = 3;
+const AWARD = 3;          // перший пройдений рівень (будь-який)
+const AWARD_FIRST = 3;
+const AWARD_NEXT = 1;     // кожен наступний новий рівень
+const AWARD_MYTHIC = 1;   // міфічні двері рівня, уперше
 const AWARD_MIN_RAW_MS = 45000;   // швидше не пройти чесно: балів не буде, а час запишеться
 const AWARD_SHEET = 'Бали за гру';
 const AWARD_HEAD = ['Записано', 'Рівень', 'Група', 'Студент', 'ID групи', 'ID студента', 'Бали', 'Стан', 'ID забігу'];
@@ -205,34 +217,54 @@ function awardSheet_() {
   return sh;
 }
 
-/** Чи вже були бали (успішні або ретро) цьому студенту за цей рівень. */
-function awardedBefore_(studentId, level) {
+/** Чи вже були бали (успішні або ретро) цьому студенту за цей рівень (або за його міфічні двері). */
+function awardedBefore_(studentId, level, mythic) {
+  const sh = awardSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) return false;
+  const v = sh.getRange(2, 1, last - 1, AWARD_HEAD.length).getValues();
+  const re = mythic ? /^міфічні (ok|ретро)/ : /^(ok|ретро)/;
+  for (let i = 0; i < v.length; i++) {
+    if (String(v[i][5]) === studentId && Number(v[i][1]) === level && re.test(String(v[i][7]))) return true;
+  }
+  return false;
+}
+
+/** Чи були в студента хоч якісь бали за гру (будь-який рівень). */
+function anyAwardBefore_(studentId) {
   const sh = awardSheet_();
   const last = sh.getLastRow();
   if (last < 2) return false;
   const v = sh.getRange(2, 1, last - 1, AWARD_HEAD.length).getValues();
   for (let i = 0; i < v.length; i++) {
-    if (String(v[i][5]) === studentId && Number(v[i][1]) === level && /^(ok|ретро)/.test(String(v[i][7]))) return true;
+    if (String(v[i][5]) === studentId && /^(ok|ретро)/.test(String(v[i][7]))) return true;
   }
   return false;
 }
 
-/** Нарахувати +3 одному студенту за один рівень і записати в журнал. */
+/** Нарахувати бали одному студенту за рівень (і його міфічні двері) та записати в журнал. */
 function awardOne_(a) {
+  const lvlPts = a.lvlPts == null ? AWARD_FIRST : a.lvlPts, mythPts = a.mythPts || 0;
+  const total = lvlPts + mythPts;
+  const parts = [];
+  if (lvlPts) parts.push('рівень ' + ROMAN_[a.level]);
+  if (mythPts) parts.push('міфічні двері рівня ' + ROMAN_[a.level]);
   let state;
   try {
     state = ghUpdate_(function (data) {
       const s = findStudent_(data, a.groupId, a.studentId);
       if (!s) return null;
-      addPoints_(s, AWARD, 'Гра «Орден Дельти»: рівень ' + ROMAN_[a.level]);
+      addPoints_(s, total, 'Гра «Орден Дельти»: ' + parts.join(' і '));
       a.student = a.student || s.name;
-      return 'Гра: +' + AWARD + ' ' + s.name + ' за рівень ' + a.level;
+      return 'Гра: +' + total + ' ' + s.name + ' (' + parts.join(', ') + ')';
     });
   } catch (err) {
     state = 'помилка: ' + String(err && err.message || err).slice(0, 120);
   }
   if (state === null) state = 'не знайдено в рейтингу';
-  awardSheet_().appendRow([new Date(), a.level, a.group, a.student, a.groupId, a.studentId, state === 'ok' ? AWARD : 0, state, a.runId || '']);
+  const aw = awardSheet_(), now = new Date();
+  if (lvlPts) aw.appendRow([now, a.level, a.group, a.student, a.groupId, a.studentId, state === 'ok' ? lvlPts : 0, state, a.runId || '']);
+  if (mythPts) aw.appendRow([now, a.level, a.group, a.student, a.groupId, a.studentId, state === 'ok' ? mythPts : 0, 'міфічні ' + state, a.runId || '']);
   return state;
 }
 
@@ -259,6 +291,7 @@ function povtorytyNevdali() {
   for (let i = 0; i < v.length; i++) {
     if (!/^помилка/.test(String(v[i][7]))) continue;
     const a = { level: Number(v[i][1]), group: v[i][2], student: v[i][3], groupId: String(v[i][4]), studentId: String(v[i][5]), runId: v[i][8] };
+    a.lvlPts = anyAwardBefore_(a.studentId) ? AWARD_NEXT : AWARD_FIRST;
     if (awardedBefore_(a.studentId, a.level)) { sh.getRange(i + 2, 8).setValue('повтор не потрібен'); continue; }
     const st = awardOne_(a);
     sh.getRange(i + 2, 8).setValue('повторено: ' + st);
@@ -329,6 +362,123 @@ function retroNarakhuvaty() {
     });
     P.setProperty('RETRO_DONE', now.toISOString());
     Logger.log('✅ Нараховано ретро-бали: ' + done.length + ' студ.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- виправлення ретро-балів (8.12): нова схема і жовтневі ручні +3 ---------- */
+// Схема: перший пройдений рівень +3, кожен наступний новий рівень +1, міфічні двері рівня +1.
+// Ручні +3 Андрія (без коментаря, до 8.12) вважаємо вже виданими балами за гру.
+const FIX_SHEET = 'Виправлення ретро';
+const FIX_HEAD = ['Група', 'Студент', 'Рівні', 'Міфічні', 'За схемою', 'Ручних +3', 'Авто-бали', 'Було ретро', 'Стане ретро', 'Різниця', 'ID групи', 'ID студента', 'Рівні (код)', 'Міфічні (код)'];
+const RETRO_TAG = 'пройдені рівні (ретро)';
+
+function fixPlan_() {
+  const res = sheet_(), last = res.getLastRow();
+  const vals = last > 1 ? res.getRange(2, 1, last - 1, HEAD.length).getValues() : [];
+  const lv = {}, my = {};
+  vals.forEach(function (r) {
+    const sid = String(r[COL.studentId - 1] || ''); if (!sid) return;
+    const l = Number(r[COL.level - 1]);
+    (lv[sid] = lv[sid] || {})[l] = true;
+    if (r[COL.mythic - 1]) (my[sid] = my[sid] || {})[l] = true;
+  });
+  const aw = awardSheet_(), al = aw.getLastRow();
+  const av = al > 1 ? aw.getRange(2, 1, al - 1, AWARD_HEAD.length).getValues() : [];
+  const auto = {};
+  av.forEach(function (r) { if (/^(міфічні )?ok/.test(String(r[7]))) auto[String(r[5])] = (auto[String(r[5])] || 0) + (Number(r[6]) || 0); });
+  const data = JSON.parse(ghGet_().text);
+  const list = [];
+  (data.groups || []).forEach(function (g) {
+    (g.students || []).forEach(function (s) {
+      const log = Array.isArray(s.log) ? s.log : [];
+      const retro = log.filter(function (e) { return e.c && String(e.c).indexOf(RETRO_TAG) >= 0; });
+      if (!retro.length) return;
+      const L = Object.keys(lv[s.id] || {}).map(Number).sort(), M = Object.keys(my[s.id] || {}).map(Number).sort();
+      const target = L.length ? AWARD_FIRST + (L.length - 1) * AWARD_NEXT + M.length * AWARD_MYTHIC : 0;
+      const manual = log.filter(function (e) { return Number(e.d) === 3 && !e.c && Number(e.t) < MANUAL_TO.getTime(); }).length;
+      const was = retro.reduce(function (a, e) { return a + Number(e.d); }, 0);
+      const now = Math.max(0, target - manual * 3 - (auto[s.id] || 0));
+      list.push({ group: g.name, name: s.name, L: L, M: M, target: target, manual: manual, auto: auto[s.id] || 0, was: was, now: now, groupId: g.id, studentId: s.id });
+    });
+  });
+  list.sort(function (a, b) { return (a.group + a.name).localeCompare(b.group + b.name, 'uk'); });
+  return list;
+}
+
+/** Показує, як зміняться ретро-бали за новою схемою. У рейтинг НІЧОГО не пише. */
+function vypravytyRetroPerehlyanuty() {
+  const list = fixPlan_();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(FIX_SHEET);
+  if (!sh) sh = ss.insertSheet(FIX_SHEET);
+  sh.clear();
+  sh.appendRow(FIX_HEAD);
+  sh.setFrozenRows(1);
+  sh.getRange(1, 1, 1, FIX_HEAD.length).setFontWeight('bold');
+  const rows = list.map(function (r) {
+    return [r.group, r.name, r.L.map(function (x) { return ROMAN_[x]; }).join(', '), r.M.map(function (x) { return ROMAN_[x]; }).join(', '),
+      r.target, r.manual, r.auto, r.was, r.now, r.now - r.was, r.groupId, r.studentId, r.L.join(','), r.M.join(',')];
+  });
+  if (rows.length) sh.getRange(2, 1, rows.length, FIX_HEAD.length).setValues(rows);
+  sh.autoResizeColumns(1, 10);
+  PropertiesService.getScriptProperties().setProperty('FIX_PREVIEW_AT', String(Date.now()));
+  const was = list.reduce(function (a, r) { return a + r.was; }, 0), now = list.reduce(function (a, r) { return a + r.now; }, 0);
+  Logger.log('Перегляд готовий: лист «' + FIX_SHEET + '». Студентів: ' + list.length + '. Ретро було +' + was + ', стане +' + now +
+    ' (різниця ' + (now - was) + '). Нічого в рейтинг не записано.');
+}
+
+/** Застосовує лист «Виправлення ретро»: змінює лише записи «(ретро)» і бал. Ручні записи не чіпає. */
+function vypravytyRetro() {
+  const P = PropertiesService.getScriptProperties();
+  if (P.getProperty('FIX_DONE')) throw new Error('Виправлення вже зроблено ' + P.getProperty('FIX_DONE') + '. Вдруге не роблю.');
+  const at = Number(P.getProperty('FIX_PREVIEW_AT') || 0);
+  if (!at || Date.now() - at > 3 * 24 * 3600 * 1000) throw new Error('Спершу запустіть vypravytyRetroPerehlyanuty і перегляньте лист «' + FIX_SHEET + '».');
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(FIX_SHEET);
+  const last = sh.getLastRow();
+  if (last < 2) { Logger.log('Список порожній.'); return; }
+  const v = sh.getRange(2, 1, last - 1, FIX_HEAD.length).getValues().map(function (r) {
+    return { group: r[0], name: r[1], now: Math.max(0, Number(r[8]) || 0), groupId: String(r[10]), studentId: String(r[11]),
+      L: String(r[12]).split(',').map(Number).filter(Boolean), M: String(r[13]).split(',').map(Number).filter(Boolean) };
+  }).filter(function (r) { return r.studentId; });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const done = [];
+    const state = ghUpdate_(function (data) {
+      done.length = 0;
+      v.forEach(function (r) {
+        const s = findStudent_(data, r.groupId, r.studentId);
+        if (!s || !Array.isArray(s.log)) return;
+        let was = 0;
+        const keep = [];
+        s.log.forEach(function (e) { if (e.c && String(e.c).indexOf(RETRO_TAG) >= 0) was += Number(e.d); else keep.push(e); });
+        if (was === 0 && keep.length === s.log.length) return;
+        if (r.now > 0) {
+          // лишаємо один ретро-запис на старому місці з новим значенням
+          const idx = s.log.findIndex(function (e) { return e.c && String(e.c).indexOf(RETRO_TAG) >= 0; });
+          const e0 = s.log[idx];
+          s.log = s.log.filter(function (e, i) { return i === idx || !(e.c && String(e.c).indexOf(RETRO_TAG) >= 0); });
+          e0.d = r.now;
+        } else {
+          s.log = keep;
+        }
+        s.score = (Number(s.score) || 0) + (r.now - was);
+        done.push({ r: r, delta: r.now - was });
+      });
+      return done.length ? 'Гра: виправлення ретро-балів за новою схемою (' + done.length + ' студ.)' : null;
+    });
+    if (state !== 'ok') { Logger.log('Нічого не записано: ' + state); return; }
+    const aw = awardSheet_(), now = new Date();
+    done.forEach(function (x) {
+      const r = x.r;
+      r.L.forEach(function (lv) { if (!awardedBefore_(r.studentId, lv)) aw.appendRow([now, lv, r.group, r.name, r.groupId, r.studentId, 0, 'ретро (за схемою)', '']); });
+      r.M.forEach(function (lv) { if (!awardedBefore_(r.studentId, lv, true)) aw.appendRow([now, lv, r.group, r.name, r.groupId, r.studentId, 0, 'міфічні ретро (за схемою)', '']); });
+      aw.appendRow([now, '', r.group, r.name, r.groupId, r.studentId, x.delta, 'виправлення ретро', '']);
+    });
+    P.setProperty('FIX_DONE', now.toISOString());
+    Logger.log('✅ Виправлено: ' + done.length + ' студ.');
   } finally {
     lock.releaseLock();
   }
