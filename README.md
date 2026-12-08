@@ -118,7 +118,7 @@ apps-script/Code.gs скрипт для Google Таблиці
 
 ## Трейлер
 
-`trailer/orden-delta-trailer.mp4` (рівень I) і `trailer/orden-delta-level2-trailer.mp4` (рівень II): вертикальне відео 1080×1920, 43 с, H.264 + AAC, для Telegram. Обкладинка: `trailer/orden-delta-cover.jpg`.
+Готові відео лежать окремо від сайту, у гілці [`trailers`](https://github.com/Cluckh/phys-kpkb-delta/tree/trailers): [рівень I](https://github.com/Cluckh/phys-kpkb-delta/blob/trailers/trailer/orden-delta-trailer.mp4) і [рівень II](https://github.com/Cluckh/phys-kpkb-delta/blob/trailers/trailer/orden-delta-level2-trailer.mp4). Це вертикальне відео 1080×1920, 43 с, H.264 + AAC, для Telegram, з обкладинками.
 
 Кадри малює сам рушій гри, а музика синтезується офлайн. Щоб перерендерити (потрібні Node, Playwright з Chromium і ffmpeg):
 
