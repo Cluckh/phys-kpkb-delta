@@ -492,9 +492,15 @@ function startLevel(levelId) {
       if (want === 'platform') engines[want].attachPad($('#stage'));
     }
     game = engines[want];
-    if (!resizeBound) { window.addEventListener('resize', fitGame); resizeBound = true; }
+    if (!resizeBound) {
+      window.addEventListener('resize', fitGame);
+      // після повороту телефона розміри приходять із запізненням — переміряємо ще раз
+      window.addEventListener('orientationchange', () => { setTimeout(fitGame, 120); setTimeout(fitGame, 450); });
+      resizeBound = true;
+    }
     document.body.classList.toggle('space', L.theme === 'space');
     $('#stage').classList.toggle('plat', want === 'platform');
+    $('#scr-game').classList.toggle('plat', want === 'platform');
     game.setHero(S.run.hero.cls, S.run.hero.gender);
     game.setSpeed(S.run.inv.boots ? 2 : 1);
     game.setDoubleJump?.(!!S.run.inv.jet);

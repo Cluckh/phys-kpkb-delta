@@ -489,7 +489,9 @@ export class Platformer {
   resize(cssW, cssH) {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const W = Math.max(64, Math.round(cssW * dpr)), H = Math.max(64, Math.round(cssH * dpr));
-    const k = Math.max(1, Math.round(Math.min(W, H) / (12.5 * T)));
+    // у вузькому альбомному вікні (телефон боком) наближаємо: видно ~9 клітинок у висоту
+    const rows = cssW > cssH * 1.25 && cssH < 560 ? 9 : 12.5;
+    const k = Math.max(1, Math.round(Math.min(W, H) / (rows * T)));
     this.k = k;
     this.cv.width = W; this.cv.height = H;
     this.cv.style.width = cssW + 'px';

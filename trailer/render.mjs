@@ -28,7 +28,8 @@ const server = http.createServer((req, res) => {
 }).listen(0);
 const port = server.address().port;
 
-const browser = await chromium.launch();
+let browser;
+try { browser = await chromium.launch(); } catch { browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }); }
 const page = await browser.newPage({ viewport: { width: 540, height: 960 } });
 page.on('pageerror', (e) => console.error('page error:', e));
 await page.goto(`http://localhost:${port}/trailer/${pageName}`);

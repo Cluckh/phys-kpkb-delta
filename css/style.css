@@ -426,3 +426,28 @@ body.space .sheet{background:#070b18;border-color:#1f3160}
 .level.is-new{position:relative;box-shadow:0 0 0 1px #38d6ff55,0 0 24px #38d6ff33}
 .ribbon-new{position:absolute;top:10px;right:10px;z-index:2;font:800 11px/1 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:6px 9px;border-radius:999px;background:#ffcc33;color:#1a1200;box-shadow:0 0 12px #ffcc3388;animation:newpulse 1.6s ease-in-out infinite}
 @keyframes newpulse{50%{transform:scale(1.08)}}
+
+/* ---------- альбомне положення (телефон боком) ---------- */
+@media (orientation:landscape) and (max-height:560px){
+  #scr-game{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2.4fr) minmax(150px,1fr);grid-template-rows:1fr;
+    padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+  #scr-game .hud{grid-column:1;grid-row:1;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:12px;padding:calc(10px + var(--safe-t)) 8px 10px 12px}
+  #scr-game .hud-room{flex:none;text-align:left;width:100%}
+  #scr-game .hud-room-name{white-space:normal}
+  #scr-game .inv{grid-column:3;grid-row:1;flex-direction:column;align-items:flex-end;justify-content:flex-start;align-content:flex-end;padding:calc(10px + var(--safe-t)) 12px 10px 8px;min-height:0}
+  #scr-game .inv-hint{text-align:right;max-width:170px}
+  #scr-game .stage{grid-column:2;grid-row:1;padding:6px 0 calc(6px + var(--safe-b))}
+  /* платформер: гра на весь екран, панелі поверх */
+  #scr-game.plat{display:block;position:relative}
+  #scr-game.plat .stage{position:absolute;inset:0;padding:0}
+  #scr-game.plat .hud{position:absolute;left:0;top:0;z-index:6;flex-direction:row;align-items:center;width:auto;max-width:46%;padding:calc(6px + var(--safe-t)) 8px 0 calc(8px + env(safe-area-inset-left,0px))}
+  #scr-game.plat .hud-room{width:auto;min-width:0}
+  #scr-game.plat .hud-room-name{white-space:nowrap;font-size:13px}
+  #scr-game.plat .hud-timer{height:34px;min-width:72px;font-size:14px}
+  #scr-game.plat .iconbtn{width:36px;height:36px}
+  #scr-game.plat .inv{position:absolute;right:0;top:56px;z-index:6;padding:0 calc(10px + env(safe-area-inset-right,0px)) 0 0;pointer-events:none}
+  #scr-game.plat .inv-hint{display:none}
+  #scr-game.plat .pad-b{width:58px;height:58px;background:rgba(10,18,40,.32)}
+  #scr-game.plat .pad-b.jump{width:68px;height:68px}
+  #scr-game.plat .pad{padding:0 calc(16px + env(safe-area-inset-right,0px)) 0 calc(16px + env(safe-area-inset-left,0px))}
+}

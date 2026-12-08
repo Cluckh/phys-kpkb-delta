@@ -263,12 +263,15 @@ export class Game {
 
   resize(cssW, cssH) {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    const k = Math.max(1, Math.floor(Math.min(cssW * dpr / (COLS * T), cssH * dpr / (ROWS * T))));
+    // CSS-розмір — на весь доступний простір (дробовий масштаб), а пікселі канви — цілим кроком,
+    // щоб піксель-арт лишався чітким і в альбомному положенні не був крихітним.
+    const s = Math.max(0.5, Math.min(cssW / (COLS * T), cssH / (ROWS * T)));
+    const k = Math.max(1, Math.ceil(s * dpr));
     this.k = k;
     this.cv.width = COLS * T * k;
     this.cv.height = ROWS * T * k;
-    this.cv.style.width = (COLS * T * k / dpr) + 'px';
-    this.cv.style.height = (ROWS * T * k / dpr) + 'px';
+    this.cv.style.width = Math.floor(COLS * T * s) + 'px';
+    this.cv.style.height = Math.floor(ROWS * T * s) + 'px';
   }
 
   draw(now) {
